@@ -1,10 +1,10 @@
-"""실험 1e e15: 원고 C3(R67) 대응 — 방향 프로필 D4(부 CS 대표 변이 vs 선도)의 CS별 표, LD 불일치 의심 좌위 제외 민감도 (2026-10-05, 사후).
- e11의 자료 준비·비교 행 계산(R, NULLPOOL)을 소스에서 그대로 실행해 같은 값을 다시 만든다(무작위 요소 없음).
- 추가로 각 대표 변이의 백분위가 몇 개의 거리 맞춤 무작위 SNV(m)와 비교한 값인지 센다.
-   백분위 = mean(귀무 < 관측) + 0.5·mean(귀무 = 관측). m < 20이면 "≥ 0.95"는 m개 모두보다 큰 경우뿐이다. 그래서 귀무 확률은 0.05가 아니라 (m − ⌈0.95m⌉ + 1)/(m + 1)이다.
-   → 이항(p = 0.05) 외에, CS마다 정확한 귀무 확률을 쓰는 포아송-이항 꼬리 확률도 함께 보고한다.
- D1(주, CS 구성원 vs 선도)도 L006·L028을 빼고 e11과 같은 방법(거리 맞춤 귀무 1,000회, 시드 20261002)으로 다시 계산한다.
-출력: results/e15_secondary_cs/posthoc_secondary_cs.csv, e15_secondary_cs.txt
+"""Direction profiles of credible sets that do not contain the lead: for each set the correlation of its
+highest-PIP variant with the lead, its percentile among distance-matched SNVs, the number of such SNVs, the
+null probability of a percentile >= 0.95 and the Poisson-binomial tail; and the credible-set member
+analysis without the two regions in which SuSiE did not converge. Runs the preparation part of e11.
+Reads:  exp1e/scripts/e11_direction.py and its inputs
+Writes: results/e15_secondary_cs/posthoc_secondary_cs.csv, e15_secondary_cs.txt
+Run:    python e15_secondary_cs_check.py
 """
 import numpy as np, pandas as pd
 from pathlib import Path
@@ -12,7 +12,7 @@ from scipy import stats
 EXP = Path(__file__).resolve().parents[1]; OUT = EXP/"results"/"e15_secondary_cs"; OUT.mkdir(exist_ok=True)
 src = (EXP/"scripts"/"e11_direction.py").read_text(encoding="utf-8")
 ns = {"__file__": str(EXP/"scripts"/"e11_direction.py")}
-exec(src[:src.index('P("\\n=== D1')], ns)          # e11 1–74행: 자료, 프로필, R, NULLPOOL, test()
+exec(src[:src.index('P("\\n=== D1')], ns)
 R, PIP, V, NULLPOOL, test, W = ns["R"], ns["PIP"], ns["V"], ns["NULLPOOL"], ns["test"], ns["W"]
 log = []
 def P(*x): s = " ".join(str(i) for i in x); print(s, flush=True); log.append(s)
@@ -38,7 +38,7 @@ P("좌위별 부 CS 수: " + ", ".join(f"{k} {v}" for k, v in T.locus.value_coun
 P("\n=== L006·L028의 부 CS ===")
 for r in T[T.ld_mismatch_locus == "yes"].itertuples():
     P(f"  {r.locus} CS{r.cs}: 크기 {r.cs_size}, 순도 {r.cs_purity:.2f}, 대표 {r.rep_rsid} (PIP {r.rep_pip:.3f}), lead r² {r.r2_with_lead:.2f}, 유전자 {r.target_gene}, ρ {r.rho_dir:+.2f}, 백분위 {r.percentile:.2f} (귀무 SNV {r.n_null_snvs})")
-def pois_binom_tail(ps, k):   # P(X ≥ k), X = 독립 베르누이(ps)의 합
+def pois_binom_tail(ps, k):
     dist = np.zeros(len(ps) + 1); dist[0] = 1
     for p in ps: dist[1:] = dist[1:] * (1 - p) + dist[:-1] * p; dist[0] *= (1 - p)
     return dist[k:].sum()

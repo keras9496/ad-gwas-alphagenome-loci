@@ -2,8 +2,10 @@
 results/
 figures/
 data/
+paper/eqtl_pair_table.json
 *.parquet
 *.npz
+*.bin
 *.pgen
 *.pvar
 *.psam
@@ -11,6 +13,8 @@ data/
 *.docx
 *.pptx
 *.pdf
+*.tif
+*.log
 # keys and local settings
 .api_key
 *.key

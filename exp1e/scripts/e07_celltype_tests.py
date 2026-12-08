@@ -1,9 +1,11 @@
-# [public version] GTEx portal query replaced by a read of a pre-downloaded eQTL tissue table; everything else as run.
-"""실험 1e-3 e07: F1(연관 상위 SNV 의 최대 변화 세포 수렴) · F2(좌위별 세포 × 기전 정의 가능성) · F3(스플라이싱 기술) · GTEx 조직 대응 (PROTOCOL_exp1e3).
-출력: results/e07_celltype.txt, e07_locus_celltype.csv
+"""Classes of cells and tissues: agreement of the class of the most affected track among top-associated SNVs,
+classes by locus for expression and splicing, and the GTEx v8 eQTL tissues of credible-set leads (GTEx portal).
+Reads:  <data>/work/*annot.parquet, exp1e/ct/, work/ld/, work/s2*/out_P0
+Writes: results/e07_celltype.txt, e07_locus_celltype.csv, e07_locus_celltype_splicing.csv, e07_cs_gtex_tissue.csv
+Run:    python e07_celltype_tests.py
 """
 import warnings; warnings.filterwarnings("ignore")
-import re, json
+import re, json, urllib.request
 import numpy as np, pandas as pd
 from pathlib import Path
 from scipy import stats
@@ -11,7 +13,6 @@ from statsmodels.stats.multitest import multipletests
 EXP = Path(__file__).resolve().parents[1]; RES = EXP/"results"; W = Path("D:/AD_GWAS_Atlas_data/work"); X = Path("D:/AD_GWAS_Atlas_data/exp1e"); C = X/"ct"
 log = []
 def P(*x): s = " ".join(str(i) for i in x); print(s, flush=True); log.append(s)
-# ---------- 세포 부류 (결과 보기 전 고정) ----------
 CLASS_RULES = [
     ("신경세포", r"^(Purkinje cell|glutamatergic neuron|motor neuron|neural cell|neural progenitor cell|neuronal stem cell|neural crest cell|neurosphere|BE2C|SK-N-SH|SK-N-DZ|PFSK-1|Daoy)$"),
     ("교세포", r"^(astrocyte|A172|M059J|U-87 MG|H4)$"),
@@ -31,7 +32,6 @@ def cls(name):
     return "상피·기타 장기"
 TR = pd.read_csv(C/"tracks_RNA_SEQ.csv"); TR["cls"] = TR.biosample_name.astype(str).map(cls); TS = pd.read_csv(C/"tracks_SPLICE_JUNCTIONS.csv"); TS["cls"] = TS.biosample_name.astype(str).map(cls)
 CL = sorted(TR.cls.unique()); P("RNA 트랙 부류 구성: " + ", ".join(f"{c} {n}" for c, n in TR.cls.value_counts().items()))
-# ---------- 자료 ----------
 K = ["atlas_variant", "variant_id", "locus", "pos", "chi2"]
 D = pd.concat([pd.read_parquet(W/"locus_snps_annot.parquet")[K], pd.read_parquet(W/"rep25"/"snps_annot.parquet")[K]], ignore_index=True)
 Z = [np.load(f, allow_pickle=True) for f in sorted(C.glob("rna_*.npz"))]; Qv = np.vstack([z["Q"] for z in Z]).astype(np.float32); vid = np.concatenate([z["variant"] for z in Z])
@@ -47,7 +47,6 @@ def ld_r2(lc, av):
     if lc not in LDC: z = np.load(W/"ld"/f"{lc}.npz", allow_pickle=True); LDC[lc] = (pd.Index(z["variant"].astype(str)), z["R"].astype(np.float32))
     v, R_ = LDC[lc]; ix = v.get_indexer(av); out = np.full((len(av), len(av)), np.nan); m = ix >= 0; out[np.ix_(m, m)] = R_[np.ix_(ix[m], ix[m])].astype(float) ** 2; return out
 rng = np.random.default_rng(20260928)
-# ---------- F1 / F2 ----------
 def run(frac=.01, nperm=1000, save=False):
     ob, nls, rows = [], [], []
     for lc, g in D.groupby("locus", sort=False):
@@ -91,7 +90,6 @@ P("  정의 가능 좌위의 주 부류 분포: " + ", ".join(f"{k} {v}" for k, 
 P("  (기술) 모든 좌위 주 부류 분포: " + ", ".join(f"{k} {v}" for k, v in L.dom_class.value_counts().items()))
 P("\n=== 민감도: 상위 0.5 % / 2 % (F1 (a)) ===")
 for f in [.005, .02]: P(f"  [상위 {f:.1%}]"); run(f, nperm=500)
-# ---------- F3 스플라이싱 ----------
 P("\n=== F3 (기술): 스플라이싱 최대 변화 세포 (값이 있는 SNV만) ===")
 S = pd.concat([pd.read_parquet(f) for f in sorted(C.glob("spl_*.parquet")) if f.stat().st_size > 0 and len(pd.read_parquet(f))]).drop_duplicates("atlas_variant")
 cols = [c for c in S.columns if c not in ("atlas_variant", "gene")]; Sv = S[cols].astype(float).to_numpy(); S["tr"] = np.nanargmax(np.nan_to_num(Sv, nan=-1), 1); S["cls"] = TS.cls.to_numpy()[S.tr]
@@ -113,14 +111,14 @@ if cov >= .30:
     vs = "수렴 지지" if (os_["(a) 최대 변화 부류 일치(전체)"] < .05 and os_["(a) 부류 일치(낮은 LD)"] < .05) else ("태그·인접 효과" if os_["(a) 최대 변화 부류 일치(전체)"] < .05 else "불지지")
     P(f"  → F1-스플라이싱 판정: {vs}"); Ls.to_csv(RES/"e07_locus_celltype_splicing.csv", index=False)
 else: P("  보유 비율 < 30 % → 실행하지 않음")
-# ---------- GTEx 조직 대응 (기술) ----------
 P("\n=== 보조: CS 인과 후보의 RNA 최대 변화 부류 vs GTEx eQTL 조직 (기술) ===")
-# GTEx v8 single-tissue eQTL tissues of each credible-set lead were retrieved separately (GTEx portal, gtex_v8).
-# Provide RES/"gtex_cs_lead_eqtl_tissues.csv" with columns lead (chr:pos:REF>ALT) and gtex_tissues (";"-separated tissueSiteDetailId).
-CS = pd.read_csv(RES/"e05_cs.csv"); GT = pd.read_csv(RES/"gtex_cs_lead_eqtl_tissues.csv").fillna({"gtex_tissues": ""}).set_index("lead").gtex_tissues; rows = []
+CS = pd.read_csv(RES/"e05_cs.csv"); rows = []
 for av in CS.lead:
     if av not in set(D.atlas_variant): continue
-    rows.append(dict(lead=av, cls=D.set_index("atlas_variant").cls.get(av), bios=D.set_index("atlas_variant").bios.get(av), gtex_tissues=GT.get(av, "")))
+    c_, p_, ra = av.split(":"); r_, a_ = ra.split(">")
+    try: js = json.load(urllib.request.urlopen(f"https://gtexportal.org/api/v2/association/singleTissueEqtl?datasetId=gtex_v8&variantId={c_}_{p_}_{r_}_{a_}_b38&itemsPerPage=250", timeout=60)).get("data", [])
+    except Exception: js = []
+    rows.append(dict(lead=av, cls=D.set_index("atlas_variant").cls.get(av), bios=D.set_index("atlas_variant").bios.get(av), gtex_tissues=";".join(sorted({x["tissueSiteDetailId"] for x in js}))))
 G = pd.DataFrame(rows); G.to_csv(RES/"e07_cs_gtex_tissue.csv", index=False)
 big = {"뇌": r"Brain", "혈액·면역": r"Whole_Blood|Spleen|lymphocytes", "간": r"Liver"}
 for lab, rx in big.items():

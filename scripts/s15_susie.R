@@ -1,5 +1,5 @@
-# 2단계 SuSiE-RSS. 사용: Rscript s15_susie.R P0|P1|P2|P1_noout  (P1/P2 는 work/s2/prior_<P>/<locus>.csv 의 prior 열 사용)
-# 출력: work/s2/out_<P>/<locus>_pip.csv, <locus>_cs.csv (P0 는 kriging 이상치 <locus>_krig.csv 도)
+# SuSiE-RSS for each region. Run: Rscript s15_susie.R P0 [locus ...]   (P0 = uniform prior; P1, P2 read the column prior of work/s2/prior_<P>/<locus>.csv)
+# Writes: work/s2/out_<P>/<locus>_pip.csv, <locus>_cs.csv, <locus>_krig.csv
 .libPaths(c(Sys.getenv("R_LIBS_USER"), .libPaths()))
 suppressMessages(library(susieR))
 args <- commandArgs(TRUE); PR <- args[1]; W <- "D:/AD_GWAS_Atlas_data/work/s2"

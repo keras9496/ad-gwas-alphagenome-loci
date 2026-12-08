@@ -1,18 +1,34 @@
-# [public version] GWAS Catalog and Atlas query blocks removed; Ensembl TSS lookup replaced by a read of tss_cache.json; LD and SNP preparation as run.
-"""재현 25좌위 준비: Catalog 신규 좌위 정의 → SNP(1단계 필터) → LD 점수·TSS(1000G EUR founders) → Atlas 트랙별 |ALT−REF| (156 트랙, trackdecomp 트랙 목록).
-출력: D:/AD_GWAS_Atlas_data/work/rep25/{loci.csv, snps_annot.parquet, atlas_tracks.parquet}, results/rep25_loci.csv
+# [public version]
+"""Define the 25 additional regions and annotate their SNVs.
+Regions: associations of the study in the GWAS Catalog more than 1 Mb from the leads of the 50 regions
+(APOE and MHC left out; region = lead +-250 kb). SNVs are filtered as in s01 and given LD scores and the
+distance to the nearest protein-coding TSS (1000 Genomes European samples, Ensembl REST).
+Reads:  <data>/sumstats/GCST90027158_buildGRCh38.tsv.gz, ref_1000G/, results/loci.csv
+Writes: <data>/work/rep25/{loci.csv, snps_annot.parquet}, results/rep25_loci.csv
+Run:    python s31_rep25_prep.py
 """
-import json, subprocess, time
+import json, re, subprocess, time, urllib.request
 import numpy as np, pandas as pd
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; DATA = Path("D:/AD_GWAS_Atlas_data"); W = DATA/"work"; OUT = W/"rep25"; OUT.mkdir(exist_ok=True)
 PL = str(DATA/"tools"/"plink2.exe"); REF = DATA/"ref_1000G"
-# 1) Regions: the 25 replication regions were defined from GWAS Catalog associations of GCST90027158 (lead > 1 Mb from the 50 original leads,
-#    APOE/MHC excluded, signals within 1 Mb merged, region = lead +/- 250 kb). The Catalog query is not included; provide OUT/loci.csv
-#    with columns locus, rsid, chr, pos, cat_p, stageI_p, start, end (Supplementary Table S3 lists the 25 regions).
-if not (OUT/"loci.csv").exists(): raise SystemExit("provide rep25/loci.csv (see comment above)")
+if not (OUT/"loci.csv").exists():
+    d = json.load(urllib.request.urlopen("https://www.ebi.ac.uk/gwas/rest/api/studies/GCST90027158/associations?projection=associationByStudy&size=500", timeout=120))["_embedded"]["associations"]
+    A = pd.DataFrame([dict(rsid=ra["riskAlleleName"].split("-")[0], cat_p=x["pvalue"]) for x in d for l in x["loci"] for ra in l["strongestRiskAlleles"]]).drop_duplicates("rsid")
+    S = pd.read_csv(DATA/"sumstats"/"GCST90027158_buildGRCh38.tsv.gz", sep="\t", usecols=["variant_id", "chromosome", "base_pair_location", "p_value"], dtype={"chromosome": str})
+    A = A.merge(S, left_on="rsid", right_on="variant_id"); L0 = pd.read_csv(ROOT/"results"/"loci.csv", dtype={"chr": str})
+    def new(c, p):
+        if (c == "19" and 43.9e6 <= p <= 45.9e6) or (c == "6" and 25e6 <= p <= 34e6): return False
+        d_ = L0[L0.chr == c]; return (d_.pos - p).abs().min() > 1e6 if len(d_) else True
+    A = A[[new(c, p) for c, p in zip(A.chromosome, A.base_pair_location)]].sort_values(["chromosome", "base_pair_location"])
+    grp, last = [], None
+    for r in A.itertuples():
+        grp.append(grp[-1] if (last and r.chromosome == last[0] and r.base_pair_location - last[1] <= 1e6) else (grp[-1] + 1 if grp else 1)); last = (r.chromosome, r.base_pair_location)
+    A["grp"] = grp; L = A.sort_values("cat_p").groupby("grp").head(1).sort_values("cat_p").reset_index(drop=True)
+    L["locus"] = [f"R{i+1:02d}_chr{c}_{p // 1000}k" for i, (c, p) in enumerate(zip(L.chromosome, L.base_pair_location))]
+    L = L.rename(columns={"chromosome": "chr", "base_pair_location": "pos", "p_value": "stageI_p"})[["locus", "rsid", "chr", "pos", "cat_p", "stageI_p"]]
+    L["start"], L["end"] = L.pos - 250_000, L.pos + 250_000; L.to_csv(OUT/"loci.csv", index=False); L.to_csv(ROOT/"results"/"rep25_loci.csv", index=False)
 L = pd.read_csv(OUT/"loci.csv", dtype={"chr": str}); print(f"좌위 {len(L)}", flush=True)
-# 2) SNP + LD·TSS
 if not (OUT/"snps_annot.parquet").exists():
     cols = ["variant_id", "p_value", "chromosome", "base_pair_location", "effect_allele", "other_allele", "effect_allele_frequency", "beta", "standard_error", "n_cases", "n_controls", "variant_alternate_id"]
     S = pd.read_csv(DATA/"sumstats"/"GCST90027158_buildGRCh38.tsv.gz", sep="\t", usecols=cols, dtype={"chromosome": str}); S["N"] = S.n_cases + S.n_controls
@@ -29,7 +45,11 @@ if not (OUT/"snps_annot.parquet").exists():
     TC_F = W/"tss_cache.json"; TC = json.loads(TC_F.read_text()) if TC_F.exists() else {}
     def tss(c, lo, hi):
         k = f"{c}:{max(lo, 1)}-{hi}"
-        if k not in TC: raise KeyError(f"{k} not in tss_cache.json: provide Ensembl protein-coding gene TSS positions for this window (see README)")
+        if k not in TC:
+            for a in range(8):
+                try: dd = json.load(urllib.request.urlopen(f"https://rest.ensembl.org/overlap/region/human/{k}?feature=gene;biotype=protein_coding;content-type=application/json", timeout=120)); break
+                except Exception: time.sleep(5 * (a + 1))
+            TC[k] = [g["start"] if g["strand"] == 1 else g["end"] for g in dd]; TC_F.write_text(json.dumps(TC))
         return np.array(TC[k] or [np.nan], float)
     out = []
     for r in L.itertuples():
@@ -47,5 +67,4 @@ if not (OUT/"snps_annot.parquet").exists():
         out.append(s.drop(columns=["ref_idx"])); print(f"{r.locus}: {len(s)} SNP, stage I 최소 p {s.p_value.min():.1e}", flush=True)
     pd.concat(out, ignore_index=True).to_parquet(OUT/"snps_annot.parquet", index=False)
 X = pd.read_parquet(OUT/"snps_annot.parquet"); print(f"SNP {len(X):,}", flush=True)
-# 3) (removed) Track-level Atlas query used only in experiment 1, not in this study.
 print("완료")

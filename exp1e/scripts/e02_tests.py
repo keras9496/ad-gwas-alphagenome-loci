@@ -1,5 +1,9 @@
-"""실험 1e e02: E1(연관 ↔ AVI, 좌위 간 일정성) · E2(상위 변이 기전 종류 수렴, T4 와 같은 귀무·LD 층화) · E3(주된 종류) · 양성 대조(PILRA rs1859788) · 민감도.
-출력: results/e02_tests.txt, e02_locus.csv
+"""Aggregate variant-impact score and association within loci: correlation with chi-square, agreement of the
+largest attribution class among top-associated variants against position-shifted sets, the class with the
+largest attribution, a missense control variant and sensitivity analyses.
+Reads:  <data>/work/*annot.parquet, exp1e/part_*.parquet, work/ld/
+Writes: results/e02_tests.txt, e02_locus.csv
+Run:    python e02_tests.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
@@ -100,7 +104,6 @@ Vn = nls[:, :, 5:]; cn_ = []
 for b in range(Vn.shape[1]):
     Vb = Vn[:, b, :]; nb = np.linalg.norm(Vb, axis=1) + 1e-12; cn_.append(((Vb @ Vb.T) / np.outer(nb, nb))[iu].mean())
 P(f"  좌위 간 일관성(Δ비율 벡터 평균 코사인) {Cm[iu].mean():+.3f} (귀무 {np.mean(cn_):+.3f}), 단측 p {(1 + (np.array(cn_) >= Cm[iu].mean()).sum()) / (len(cn_) + 1):.3f}")
-# ---------- 양성 대조 ----------
 P("\n=== 양성 대조: PILRA rs1859788 (G78R) ===")
 pc = D[D.variant_id == "rs1859788"]
 if len(pc):
@@ -109,7 +112,6 @@ if len(pc):
     r = R2[R2.locus.str.startswith("L009")]
     if len(r): P(f"  PILRA 좌위 상위 집합 단백질 Δ비율 {r['dshare_단백질'].iat[0]:+.3f} (z {r['z_dshare_단백질'].iat[0]:+.1f}), 상위 집합 주된 종류 {r.top_class.iat[0]}")
 else: P("  rs1859788 없음")
-# ---------- 민감도 ----------
 P("\n=== 민감도 (기술) ===")
 for f in [.005, .02]: P(f"  [E2 상위 {f:.1%}]"); e2(f, nperm=500)
 keep = [l for l in D.locus.unique() if not l.startswith(("L006", "L028"))]

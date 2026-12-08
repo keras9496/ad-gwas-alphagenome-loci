@@ -1,7 +1,10 @@
-"""실험 1e-3 수정 3 — G: fine-mapped 변이의 세포 맥락 엔트로피 (PROTOCOL_exp1e3 수정 3).
- 세포 맥락 = 부류별 보정 백분위(부류 안 트랙 max|분위수| 를 전체 SNV 안에서 부류별 백분위) 최대 부류.
- G1(주) PIP 가중 엔트로피 vs CS 묶음 평행이동 귀무 · G2 세포 × 기전 · G3 CS 간 일치 · 민감도.
-출력: results/e08_entropy.txt, e08_locus_entropy.csv
+"""Entropy of the predicted class of fine-mapped variants within loci.
+Predicted class of a variant = the class with the highest class-specific percentile of the largest absolute
+RNA-seq quantile. PIP-weighted entropy against shifted credible sets, classes by mechanism, agreement
+between credible sets, sensitivity analyses.
+Reads:  <data>/work/*annot.parquet, exp1e/ct/, work/s2*/out_P0; exp1e/scripts/e07_celltype_tests.py (class rules)
+Writes: results/e08_entropy.txt, e08_locus_entropy.csv
+Run:    python e08_entropy.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import re
@@ -15,13 +18,11 @@ def P(*x): s = " ".join(str(i) for i in x); print(s, flush=True); log.append(s)
 src = (EXP/"scripts"/"e07_celltype_tests.py").read_text(encoding="utf-8"); g = {"re": re}; exec(src[src.index("CLASS_RULES = ["):src.index("TR = pd.read_csv")], g); cls = g["cls"]
 TR = pd.read_csv(C/"tracks_RNA_SEQ.csv"); TR["cls"] = TR.biosample_name.astype(str).map(cls); TS = pd.read_csv(C/"tracks_SPLICE_JUNCTIONS.csv"); TS["cls"] = TS.biosample_name.astype(str).map(cls)
 CL = sorted(TR.cls.unique()); NC = len(CL)
-# ---------- 자료 ----------
 K = ["atlas_variant", "locus", "pos", "chi2"]
 D = pd.concat([pd.read_parquet(W/"locus_snps_annot.parquet")[K], pd.read_parquet(W/"rep25"/"snps_annot.parquet")[K]], ignore_index=True)
 Z = [np.load(f, allow_pickle=True) for f in sorted(C.glob("rna_*.npz"))]; Qv = np.vstack([z["Q"] for z in Z]).astype(np.float32); vid = np.concatenate([z["variant"] for z in Z])
 rp = pd.Series(np.arange(len(vid)), index=vid); D = D[D.atlas_variant.isin(rp.index)].sort_values(["locus", "pos"]).reset_index(drop=True); Q = np.nan_to_num(Qv[rp.loc[D.atlas_variant].to_numpy()])
 def calibrate(Qm, tcls, rows_ok=None):
-    """부류 점수(부류 안 트랙 최대) → 부류별 백분위(행 = SNV). 반환: 보정 백분위 행렬, 원 최대 행렬."""
     raw = np.column_stack([Qm[:, (tcls == c).to_numpy()].max(1) if (tcls == c).any() else np.zeros(len(Qm)) for c in CL])
     pc = np.column_stack([pd.Series(raw[:, j]).rank(pct=True).to_numpy() for j in range(NC)]); return pc, raw
 PC, RAW = calibrate(Q, TR.cls)
@@ -31,15 +32,13 @@ D["lab"] = argmax_tiebreak(PC, RAW); D["lab_raw"] = TR.cls.map({c: i for i, c in
 top3 = np.argsort(-PC, 1)[:, :3]
 P(f"SNV {len(D):,}; 보정 세포 맥락 분포: " + ", ".join(f"{CL[k]} {v:.1%}" for k, v in pd.Series(D.lab).value_counts(normalize=True).items()))
 P("  (비교) 보정 없는 원 최대 트랙 부류 분포: " + ", ".join(f"{CL[k]} {v:.1%}" for k, v in pd.Series(D.lab_raw).value_counts(normalize=True).head(5).items()))
-# 스플라이싱 (G2)
 S = pd.concat([pd.read_parquet(f) for f in sorted(C.glob("spl_*.parquet")) if f.stat().st_size > 0 and len(pd.read_parquet(f))]).drop_duplicates("atlas_variant").set_index("atlas_variant")
 scol = [c for c in S.columns if c != "gene"]; has_s = D.atlas_variant.isin(S.index).to_numpy()
 Qs = np.zeros((len(D), len(scol)), np.float32); Qs[has_s] = np.nan_to_num(S.loc[D.atlas_variant[has_s], scol].astype(float).to_numpy())
 PCs = np.zeros((len(D), NC)); RAWs = np.zeros((len(D), NC)); pcs_, raws_ = calibrate(Qs[has_s], TS.cls); PCs[has_s], RAWs[has_s] = pcs_, raws_
 bs = argmax_tiebreak(PCs, RAWs); use_s = has_s & (PCs.max(1) > PC.max(1))
-D["lab_cm"] = np.where(use_s, NC + bs, D.lab)                       # 0..NC-1 = 발현 × 부류, NC.. = 스플라이싱 × 부류
+D["lab_cm"] = np.where(use_s, NC + bs, D.lab)
 P(f"스플라이싱 값 보유 {has_s.mean():.1%}; 세포 × 기전에서 스플라이싱이 선택된 SNV {use_s.mean():.1%}")
-# ---------- fine-mapping ----------
 PIP = pd.concat([pd.read_csv(f).assign(locus=f.name.replace("_pip.csv", "")) for d in [W/"s2"/"out_P0", W/"s2_rep25"/"out_P0"] for f in d.glob("*_pip.csv")])
 PIP = PIP[PIP.cs.notna()].drop_duplicates("atlas_variant")
 rng = np.random.default_rng(20260929)

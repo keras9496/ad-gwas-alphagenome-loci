@@ -1,10 +1,12 @@
-# [public version] Ensembl REST lookup of TSS positions replaced by a read of the cached tss_cache.json; everything else as run.
-"""실험 1e-8 f01: E8 좌위 정의 · SNV · 1000G EUR LD 점수와 LD 행렬 · 최근접 TSS 거리 (PROTOCOL_exp1e8_2026-10-05; s01·s02·s31과 같은 규칙).
- 선도: 필터 통과 SNV 중 P < 1e-4를 P 순으로 탐욕 선택(±1 Mb). 제외: 선도 P < 5e-8, APOE·MHC, 원래 75 선도에서 1 Mb 이내.
- 집합 A: 5e-8 ≤ P < 1e-5 (E001…), 집합 B: 1e-5 ≤ P < 5e-5 (F001…). 창 = 선도 ± 250 kb.
-출력: D:/AD_GWAS_Atlas_data/exp1e8/{loci.csv, snps_annot.parquet, ld/<locus>.npz, tss_cache.json}, results/e8/e8_loci.csv
+"""Independent sub-threshold regions: definition, SNVs, LD scores and LD matrices (1000 Genomes European
+samples) and distance to the nearest TSS (Ensembl REST).
+Leads: filtered SNVs with P < 1e-4 chosen greedily by P (+-1 Mb), excluding leads with P < 5e-8, the APOE and
+MHC regions and leads within 1 Mb of the 75 regions. Set A: 5e-8 <= P < 1e-5; set B: 1e-5 <= P < 5e-5.
+Reads:  <data>/sumstats/GCST90027158_buildGRCh38.tsv.gz, ref_1000G/, results/loci.csv, work/rep25/loci.csv
+Writes: <data>/exp1e8/{loci.csv, snps_annot.parquet, ld/<locus>.npz, tss_cache.json}, results/e8/e8_loci.csv
+Run:    python f01_e8_loci.py
 """
-import json, subprocess, time
+import json, subprocess, time, urllib.request
 import numpy as np, pandas as pd
 from pathlib import Path
 EXP = Path(__file__).resolve().parents[1]; SRC = EXP.parent; DATA = Path("D:/AD_GWAS_Atlas_data"); W = DATA/"work"
@@ -16,7 +18,6 @@ S = S[(S.effect_allele.str.len() == 1) & (S.other_allele.str.len() == 1)]; S = S
 S["maf"] = np.minimum(S.effect_allele_frequency, 1 - S.effect_allele_frequency); S = S[S.maf >= .01]
 S["chr"] = S.chromosome; S["pos"] = S.base_pair_location
 print(f"필터 후 SNV {len(S):,}", flush=True)
-# ---- 1) 좌위
 if not (OUT/"loci.csv").exists():
     L0 = pd.read_csv(SRC/"results"/"loci.csv", dtype={"chr": str}); R0 = pd.read_csv(W/"rep25"/"loci.csv", dtype={"chr": str})
     old = pd.concat([L0[["chr", "pos"]], R0[["chr", "pos"]]]); assert len(old) == 75
@@ -37,8 +38,7 @@ if not (OUT/"loci.csv").exists():
     Ld = Ld.rename(columns={"variant_id": "rsid"})[["locus", "set", "rsid", "chr", "pos", "p_value", "beta", "maf", "start", "end", "variant_alternate_id"]]
     Ld.to_csv(OUT/"loci.csv", index=False)
 L = pd.read_csv(OUT/"loci.csv", dtype={"chr": str}); print(f"좌위 A {int((L.set == 'A').sum())}, B {int((L.set == 'B').sum())}", flush=True)
-assert (L.set == "A").sum() == 76 and (L.set == "B").sum() == 159, "프로토콜의 좌위 수와 다르다"
-# ---- 2) SNV + LD + TSS
+assert (L.set == "A").sum() == 76 and (L.set == "B").sum() == 159, "좌위 수가 다르다"
 if not (OUT/"snps_annot.parquet").exists():
     parts = []
     for r in L.itertuples():
@@ -53,7 +53,13 @@ if not (OUT/"snps_annot.parquet").exists():
     TC_F = OUT/"tss_cache.json"; TC = json.loads(TC_F.read_text()) if TC_F.exists() else {}
     def tss(c, lo, hi):
         k = f"{c}:{max(lo, 1)}-{hi}"
-        if k not in TC: raise KeyError(f"{k} not in tss_cache.json: provide Ensembl protein-coding gene TSS positions for this window (see README)")
+        if k not in TC:
+            d = None
+            for a in range(8):
+                try: d = json.load(urllib.request.urlopen(f"https://rest.ensembl.org/overlap/region/human/{k}?feature=gene;biotype=protein_coding;content-type=application/json", timeout=120)); break
+                except Exception: time.sleep(5 * (a + 1))
+            if d is None: raise RuntimeError(f"Ensembl 실패 {k}")
+            TC[k] = [g["start"] if g["strand"] == 1 else g["end"] for g in d]; TC_F.write_text(json.dumps(TC))
         return np.array(TC[k] or [np.nan], float)
     out = []
     for j, r in enumerate(L.itertuples()):

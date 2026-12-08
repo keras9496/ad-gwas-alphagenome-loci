@@ -1,5 +1,7 @@
-"""실험 1b b02: 신규 25 좌위 LD 행렬(1000G EUR founders, ALT 기준 부호) + SuSiE 입력 → s15_susie.R (P0) 실행.
-출력: D:/AD_GWAS_Atlas_data/work/s2_rep25/<locus>_{R.bin,z.csv}, out_P0/
+"""LD matrices and SuSiE-RSS inputs for the 25 additional regions; runs scripts/s15_susie.R (uniform prior) on them.
+Reads:  <data>/work/rep25/snps_annot.parquet, work/rep25/eur.*
+Writes: <data>/work/s2_rep25/<locus>_{R.bin,z.csv}, out_P0/
+Run:    python b02_ld_susie_new25.py
 """
 import subprocess, os
 import numpy as np, pandas as pd
@@ -16,7 +18,7 @@ for r in L.itertuples():
     g = np.where(np.isnan(g), np.nanmean(g, 1, keepdims=True), g); ok = g.std(1) > 0; g, ids = g[ok], ids[ok]
     zz = (g - g.mean(1, keepdims=True)) / g.std(1, keepdims=True); Rm = zz @ zz.T / zz.shape[1]
     key = {}
-    for i, v in enumerate(ids): c_, p_, a1, a2 = v.split(":"); key[(p_, a1, a2)] = (i, 1); key[(p_, a2, a1)] = (i, -1)   # traw COUNTED=첫 대립(REF) 기준 → ALT 기준 부호
+    for i, v in enumerate(ids): c_, p_, a1, a2 = v.split(":"); key[(p_, a1, a2)] = (i, 1); key[(p_, a2, a1)] = (i, -1)
     m = [key.get((str(p), a, b), (-1, 0)) for p, a, b in zip(s.pos, s.ref, s.alt)]; s["ix"] = [i for i, _ in m]; s["fl"] = [f for _, f in m]; s = s[s.ix >= 0]
     sub = Rm[np.ix_(s.ix, s.ix)] * np.outer(s.fl, s.fl)
     sub.astype(np.float32).tofile(S2/f"{r.locus}_R.bin"); s[["atlas_variant", "z"]].assign(n=int(s.N.median())).to_csv(S2/f"{r.locus}_z.csv", index=False)

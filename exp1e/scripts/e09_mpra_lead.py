@@ -1,6 +1,9 @@
-"""실험 1e-4 e09: CS 안 Atlas 발현 최고 변이 vs GWAS 선도 SNP — 미세아교세포 MPRA emVar (PROTOCOL_exp1e4_2026-09-27).
-H1 정확 McNemar(iMGL 주, HMC3 재현) · H2 CS 조건부 로지스틱 · H3 무작위 구성원 대비 · H4 좌위 전반 AUC · 민감도 · 대식세포/HEK 기술.
-출력: results/e09_mpra_lead.txt, e09_cs_pairs.csv
+"""Credible-set variant with the largest predicted expression effect against the GWAS lead, in allelic activity
+from microglial reporter assays: exact McNemar test, conditional logistic regression within credible sets,
+comparison with a random member, locus-wide AUC, sensitivity analyses.
+Reads:  <data>/mpra/, exp1e/mf/, exp1e/ct/, work/*annot.parquet, work/s2*/out_P0
+Writes: results/e09_mpra_lead.txt, e09_cs_pairs.csv
+Run:    python e09_mpra_lead.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
@@ -10,7 +13,6 @@ from statsmodels.discrete.conditional_models import ConditionalLogit
 EXP = Path(__file__).resolve().parents[1]; RES = EXP/"results"; W = Path("D:/AD_GWAS_Atlas_data/work"); X = Path("D:/AD_GWAS_Atlas_data/exp1e"); M = Path("D:/AD_GWAS_Atlas_data/mpra")
 log = []
 def P(*x): s = " ".join(str(i) for i in x); print(s, flush=True); log.append(s)
-# ---------- Atlas 점수 (1e-2 정의) ----------
 K = ["atlas_variant", "variant_id", "locus", "chi2"]
 D = pd.concat([pd.read_parquet(W/"locus_snps_annot.parquet")[K], pd.read_parquet(W/"rep25"/"snps_annot.parquet")[K]], ignore_index=True)
 MF = pd.concat([pd.read_parquet(f) for f in sorted((X/"mf").glob("part_*.parquet"))]).drop_duplicates("atlas_variant"); D = D.merge(MF, on="atlas_variant")
@@ -22,10 +24,8 @@ D["S_es"] = np.maximum(D.S_expr, D.S_spl)
 G = pd.concat([pd.read_parquet(f) for f in sorted((X/"ct").glob("rna_meta_*.parquet"))]).drop_duplicates("atlas_variant").set_index("atlas_variant").gene
 D["gene"] = D.atlas_variant.map(G)
 lead = D.sort_values("chi2").groupby("locus").tail(1).set_index("locus").variant_id
-# ---------- CS ----------
 PIP = pd.concat([pd.read_csv(f).assign(locus=f.name.replace("_pip.csv", "")) for d in [W/"s2"/"out_P0", W/"s2_rep25"/"out_P0"] for f in d.glob("*_pip.csv")])
 C = PIP[PIP.cs.notna()].merge(D.drop(columns=["locus"]), on="atlas_variant"); C["csid"] = C.locus + "|" + C.cs.astype(int).astype(str)
-# ---------- MPRA ----------
 def lee(nm, rule="main"):
     d = pd.read_csv(M/"lee2025"/f"{nm}_MPRA_AllelicActivity.tsv.gz", sep="\t").drop_duplicates("rsID").set_index("rsID")
     ev = {"main": (d.CRS == "active") & (d.fdr < .05), "fdr_only": d.fdr < .05, "fdr10": (d.CRS == "active") & (d.fdr < .10)}[rule]
@@ -50,7 +50,6 @@ def mcnemar(R):
     p = stats.binomtest(b, b + c, .5, alternative="greater").pvalue if b + c else np.nan; return b, c, p
 def report(tag, R):
     b, c, p = mcnemar(R); P(f"  {tag:40s} CS {len(R):3d} | emVar: Atlas 최고 {R.ev_top.mean():.2f} vs 선도 {R.ev_lead.mean():.2f} | b(Atlas만) {b}, c(선도만) {c} | 단측 p {p:.4f}"); return p
-# ---------- H1 ----------
 P("=== H1 (주): CS 안 Atlas 발현 최고 변이 vs GWAS 선도 SNP — 미세아교세포 MPRA emVar (CRS active & fdr < 0.05) ===")
 EV = {"iMGL": lee("iMGL"), "HMC3": lee("HMC3")}
 R1 = pairs(EV["iMGL"]); p1 = report("iMGL (주)", R1); R1h = pairs(EV["HMC3"]); p1h = report("HMC3 (재현)", R1h)
@@ -62,14 +61,12 @@ P("  사례 (iMGL 또는 HMC3에서 Atlas 최고만 emVar):")
 for r in R1.merge(R1h[["csid", "ev_top", "ev_lead"]], on="csid", how="left", suffixes=("", "_h")).itertuples():
     if (r.ev_top == 1 and r.ev_lead == 0) or (getattr(r, "ev_top_h", 0) == 1 and getattr(r, "ev_lead_h", 0) == 0):
         P(f"    {r.locus:20s} Atlas 최고 {r.atlas_top} (PIP {r.pip_top:.2f}, 발현 {r.S_top:.3f}, 유전자 {r.gene_top}) vs 선도 {r.lead} (PIP {r.pip_lead:.2f}, 발현 {r.S_lead:.3f}) | iMGL {r.ev_top}/{r.ev_lead}, HMC3 {getattr(r, 'ev_top_h', np.nan)}/{getattr(r, 'ev_lead_h', np.nan)}")
-# ---------- H2 ----------
 P("\n=== H2 (부): CS 안 순위 — 조건부 로지스틱 emVar ~ 발현 점수(CS 안 표준화), 단측 ===")
 for nm, ev in EV.items():
     d = C[C.variant_id.isin(ev.index)].copy(); d["y"] = d.variant_id.map(ev); d = d.groupby("csid").filter(lambda g: len(g) >= 2 and g.y.nunique() == 2)
     d["z"] = d.groupby("csid").S_expr.transform(lambda v: (v - v.mean()) / (v.std() + 1e-9))
     f = ConditionalLogit(d.y.to_numpy(), d[["z"]].to_numpy(), groups=d.csid.to_numpy()).fit(disp=0)
     P(f"  {nm}: CS {d.csid.nunique()}, 변이 {len(d)}, emVar {int(d.y.sum())} | OR/SD {np.exp(f.params[0]):.2f} (95 % {np.exp(f.conf_int()[0][0]):.2f}–{np.exp(f.conf_int()[0][1]):.2f}), 단측 p {stats.norm.sf(f.tvalues[0]):.4f}")
-# ---------- H3 ----------
 P("\n=== H3 (부): Atlas 최고 변이 vs 같은 CS 무작위 구성원 (검사된 구성원 중 선택) ===")
 rng = np.random.default_rng(20260930)
 for nm, ev in EV.items():
@@ -79,7 +76,6 @@ for nm, ev in EV.items():
         tops.append(ev[g.sort_values("S_expr").variant_id.iat[-1]]); pools.append(ev.loc[g.variant_id].to_numpy())
     o = np.mean(tops); nl = np.array([np.mean([rng.choice(p_) for p_ in pools]) for _ in range(10000)])
     P(f"  {nm}: CS {len(tops)} | Atlas 최고 emVar {o:.3f} vs 무작위 {nl.mean():.3f} | 단측 p {(1 + (nl >= o).sum()) / (len(nl) + 1):.4f}")
-# ---------- H4 ----------
 P("\n=== H4 (기술): 75 좌위 전 검사 SNV — 발현 점수의 emVar AUC (좌위 층화 순열) ===")
 for nm, ev in EV.items():
     d = D[D.variant_id.isin(ev.index)].drop_duplicates("variant_id").copy(); d["y"] = d.variant_id.map(ev)
@@ -87,7 +83,6 @@ for nm, ev in EV.items():
     o = auc(d.S_expr.to_numpy(), d.y.to_numpy()); nl = []
     for _ in range(1000): nl.append(auc(d.groupby("locus").S_expr.transform(lambda v: rng.permutation(v.to_numpy())).to_numpy(), d.y.to_numpy()))
     P(f"  {nm}: SNV {len(d)} (좌위 {d.locus.nunique()}), emVar {int(d.y.sum())} | AUC {o:.3f} (귀무 {np.mean(nl):.3f}), 단측 p {(1 + (np.array(nl) >= o).sum()) / 1001:.4f}")
-# ---------- 민감도 ----------
 P("\n=== 민감도 (H1, iMGL / HMC3) ===")
 for tag, kw, rule in [("emVar = fdr < 0.05 (CRS 무관)", {}, "fdr_only"), ("emVar = active & fdr < 0.10", {}, "fdr10"), ("Atlas 최고 = 발현·스플라이싱 최대", {"score": "S_es"}, "main"),
                       ("Atlas 최고 = 검사된 구성원 중", {"among_tested": True}, "main"), ("(비교) 조절 점수 최고", {"score": "S_reg"}, "main"), ("(비교) 보존 점수 최고", {"score": "S_cons"}, "main")]:

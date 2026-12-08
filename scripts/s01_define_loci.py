@@ -1,7 +1,9 @@
-"""1단계-1: Bellenguez 2022 1단계 요약통계에서 유전자좌 정의 (PROTOCOL_stage1 규칙).
- - 표본 수 ≥ 최대의 80 %, 이중대립 SNV, MAF ≥ 1 %
- - p < 5e-8 선도 SNP 거리 기반(±1 Mb) 탐욕 선택, 유전자좌 = 선도 ±250 kb, APOE(chr19:43.9–45.9 Mb)·MHC(chr6:25–34 Mb) 제외
-출력: results/loci.csv, D:/AD_GWAS_Atlas_data/work/locus_snps.parquet, work/loci_ranges.txt (plink2 --extract range)
+"""Define the 50 regions around genome-wide significant lead variants of the stage I summary statistics.
+SNV filter: sample size >= 80% of the maximum, biallelic SNV, MAF >= 1%. Leads with P < 5e-8 are chosen greedily
+(+-1 Mb); region = lead +-250 kb; the APOE and MHC regions are left out.
+Reads:  <data>/sumstats/GCST90027158_buildGRCh38.tsv.gz
+Writes: results/loci.csv, <data>/work/locus_snps.parquet, work/loci_ranges.txt
+Run:    python s01_define_loci.py
 """
 import numpy as np, pandas as pd
 from pathlib import Path
@@ -30,7 +32,7 @@ parts = []
 for r in L.itertuples(index=False):
     s = S[(S.chr == r.chr) & (S.pos >= r.start) & (S.pos <= r.end)].copy(); s["locus"] = r.locus; s["lead"] = r.variant_id; parts.append(s)
 X = pd.concat(parts, ignore_index=True); X["chi2"] = (X.beta / X.standard_error) ** 2
-sp = X.variant_alternate_id.str.split(":", expand=True)            # chrN, pos, REF, ALT (hg38)
+sp = X.variant_alternate_id.str.split(":", expand=True)
 X["ref"], X["alt"] = sp[2], sp[3]
 X["atlas_variant"] = sp[0] + ":" + sp[1] + ":" + sp[2] + ">" + sp[3]
 X.to_parquet(WORK/"locus_snps.parquet", index=False)

@@ -1,10 +1,11 @@
-"""실험 1e-8 f04: E8 검정 (PROTOCOL_exp1e8_2026-10-05).
- 주: 집합 A(76 좌위)에서 발현·스플라이싱 ρ̄ > 0 (각 단측 α 0.025; e05 E5a와 같은 rho_bar, 원형 이동 1,000회, 시드 20261006).
- 부: E8-S1 위치 보정(VEP 결과 유형 + log 엑손 거리; 기준 같은 방향 + 단측 P < 0.05).
- 기술: 나머지 종류, χ² 10분위, 원래 75 + A 합산, 집합 B.
- 종류 점수 백분위는 1e-2 참조 분포(75개 영역 SNV 111,446개)의 경험 누적분포(동점 평균 순위)로 매긴다.
- E8_DRYRUN=1: 좌위 안 χ²를 무작위로 섞은 자료로 형식만 확인한다(결과 아님; results/e8/dryrun.txt).
-출력: results/e8/e8_tests.txt, e8_locus_rho.csv
+"""Within-locus analysis in the sub-threshold regions: mean partial Spearman correlation of the expression and
+splicing scores with chi-square (circular-shift permutations), with adjustment for genic position, the other
+classes, chi-square deciles, the regions pooled with the 75, and set B. Score percentiles are taken from the
+empirical distribution over the SNVs of the 75 regions. With E8_DRYRUN=1 the chi-square values are shuffled
+within loci and only the format is checked.
+Reads:  <data>/exp1e8/, exp1e/mf/, exp1e/annot/, work/*annot.parquet
+Writes: results/e8/e8_tests.txt, e8_locus_rho.csv
+Run:    python f04_e8_tests.py
 """
 import os, warnings; warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
@@ -19,19 +20,18 @@ FEAT_ABS = ["RNA_SEQ", "CAGE", "PROCAP", "POLYADENYLATION", "DNASE", "ATAC", "CH
 CLS = {"발현": ["RNA_SEQ", "CAGE", "PROCAP", "POLYADENYLATION"], "조절": ["DNASE", "ATAC", "CHIP_HISTONE", "CHIP_TF", "CONTACT_MAPS"], "스플라이싱": ["MERGED_SPLICING"],
        "단백질": ["ALPHAMISSENSE", "PROTEIN_TERMINATION", "START_LOST", "STOP_LOST"], "보존": ["CACTUS_241_WAY", "PHASTCONS_470_WAY"]}
 CN = list(CLS)
-def raw(D):   # e05와 같은 원 특성 변환(백분위 전 값)
+def raw(D):
     R = {}
     for f in FEAT_ABS: R[f] = D[f"mf_MAX_ABS_{f}"].astype(float).abs().fillna(0).to_numpy()
     for f in ["MERGED_SPLICING", "ALPHAMISSENSE"]: R[f] = D[f"mf_{f}"].astype(float).abs().fillna(0).to_numpy()
     return R
-# ---- 참조 분포 (1e-2와 같은 75개 영역 자료)
 D0 = pd.concat([pd.read_parquet(W/"locus_snps_annot.parquet")[K], pd.read_parquet(W/"rep25"/"snps_annot.parquet")[K]], ignore_index=True)
 MF0 = pd.concat([pd.read_parquet(f) for f in sorted((X1/"mf").glob("part_*.parquet"))]).drop_duplicates("atlas_variant")
 D0 = D0.merge(MF0, on="atlas_variant"); assert len(D0) == 111_446, len(D0)
 R0 = raw(D0); cons_min = {f: D0[f"mf_{f}"].min() for f in ["CACTUS_241_WAY", "PHASTCONS_470_WAY"]}
 for f in cons_min: R0[f] = D0[f"mf_{f}"].astype(float).fillna(cons_min[f]).to_numpy()
 REFS = {f: np.sort(v) for f, v in R0.items()}
-def ecdf(f, v):   # pandas rank(pct=True, method="average")와 같은 정의: (#< + #≤ + 1) / 2n
+def ecdf(f, v):
     r = REFS[f]; lo = np.searchsorted(r, v, "left"); hi = np.searchsorted(r, v, "right"); return (lo + hi + 1) / 2 / len(r)
 def scores(D):
     R = raw(D)
@@ -40,12 +40,10 @@ def scores(D):
     for f in ["PROTEIN_TERMINATION", "START_LOST", "STOP_LOST"]: F[f] = (D[f"mf_{f}"].astype(float).fillna(0) > 0).astype(float).to_numpy()
     for c in CN: D[f"S_{c}"] = np.max(np.column_stack([F[f] for f in CLS[c]]), 1)
     return D
-# 참조 자료에 같은 변환을 적용하면 1e-2 점수가 그대로 나와야 한다(척도 고정 확인)
 D0 = scores(D0); chk = D0.copy()
 for f in R0: chk[f"_p_{f}"] = pd.Series(R0[f]).rank(pct=True).to_numpy()
 assert np.allclose(chk[[f"_p_{f}" for f in ["RNA_SEQ", "CAGE", "PROCAP", "POLYADENYLATION"]]].max(1), D0.S_발현), "참조 척도 불일치"
 P("참조 척도 확인: 1e-2 종류 점수와 같다")
-# ---- E8 자료
 D = pd.read_parquet(X8/"snps_annot.parquet")[K + ["set"]]
 MF = pd.concat([pd.read_parquet(f) for f in sorted((X8/"mf").glob("part_*.parquet"))]).drop_duplicates("atlas_variant")
 n_all = len(D); D = D.merge(MF, on="atlas_variant"); D = D[D[[c for c in MF.columns if c.startswith("mf_")]].notna().any(axis=1)]

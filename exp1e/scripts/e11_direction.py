@@ -1,6 +1,9 @@
-"""실험 1e-5 e11: 선도 SNP vs 연관 SNP 의 위험 방향 프로필 일치 (PROTOCOL_exp1e5_2026-09-27).
-D0 세포별 방향 분할 빈도 · D1 CS 구성원(주) · D2 상위 1 % · D3 LD 층 · D4 CS 간 · D5 SNP 분류 · 민감도.
-출력: results/e11_direction.txt, e11_snp_class.csv
+"""Agreement of risk-allele-oriented direction profiles between the lead and associated SNVs: sign split across
+tracks, credible-set members, the top 1% by chi-square, LD strata, credible sets without the lead, classes of
+SNVs, sensitivity analyses.
+Reads:  <data>/exp1e/signed/, work/*annot.parquet, work/ld/, work/s2*/out_P0
+Writes: results/e11_direction.txt, e11_snp_class.csv
+Run:    python e11_direction.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
@@ -29,7 +32,6 @@ def top_gene(v):
 rho = lambda a, b: stats.spearmanr(a, b).statistic
 def sc(a, b):
     m = (np.abs(a) >= .5) & (np.abs(b) >= .5); return np.mean(np.sign(a[m]) == np.sign(b[m])) if m.sum() >= 5 else np.nan
-# ---------- D0 ----------
 P("\n=== D0 (기술): 세포에 따라 방향이 갈리는 SNP 는 흔한가 (자기 최대 유전자, |q| ≥ 0.5 트랙 중 소수 부호 비율) ===")
 mins, ntr = [], []
 for v in V.atlas_variant:
@@ -38,7 +40,6 @@ for v in V.atlas_variant:
     q = Q[IDX[(v, g)]]; m = np.abs(q) >= .5
     if m.sum() >= 5: pos = (q[m] > 0).mean(); mins.append(min(pos, 1 - pos)); ntr.append(m.sum())
 mins = np.array(mins); P(f"  SNV {len(mins):,} (|q| ≥ 0.5 트랙 5개 이상) | 소수 부호 비율 중앙 {np.median(mins):.3f}, 평균 {mins.mean():.3f} | 0 (전부 같은 부호) {np.mean(mins == 0):.1%} | ≥ 10 % {np.mean(mins >= .1):.1%} | ≥ 25 % {np.mean(mins >= .25):.1%}")
-# ---------- 선도 · 표적 유전자 · 거리 맞춤 후보 ----------
 LDC = {}
 def r2(lc, a, b):
     if lc not in LDC: z = np.load(W/"ld"/f"{lc}.npz", allow_pickle=True); LDC[lc] = (pd.Index(z["variant"].astype(str)), z["R"].astype(np.float32))

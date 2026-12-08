@@ -1,5 +1,7 @@
-"""2단계 준비: 유전자좌별 z(ALT 기준), LD(R, float32 바이너리), Atlas 맥락 백분위(S_c), 세포형 중립 F.
-출력: D:/AD_GWAS_Atlas_data/work/s2/<locus>_R.bin, <locus>_z.csv, work/s2/snv_profile.parquet
+"""Inputs of SuSiE-RSS for the 50 regions: z scores (alternate allele), LD matrix and the SNV table.
+Reads:  <data>/work/locus_snps_annot.parquet, work/ld/<locus>.npz, work/atlas/, work/atlas_s3/
+Writes: <data>/work/s2/<locus>_R.bin, <locus>_z.csv, work/s2/snv_profile.parquet
+Run:    python s14_stage2_prep.py
 """
 import numpy as np, pandas as pd
 from pathlib import Path
@@ -11,7 +13,7 @@ C = pd.concat([pd.read_parquet(f) for f in sorted((WORK/"atlas_s3").glob("*.parq
 AC = A.merge(C, on=["atlas_variant", "locus"], how="outer")
 for c in CTX: AC[f"S_{c}"] = np.mean([AC[f"{m}_{c}"].fillna(0).rank(pct=True).to_numpy() for m in MODS], 0)
 AC["F"] = AC[[f"S_{c}" for c in CTX]].mean(1)
-X["z"] = X.beta / X.standard_error * np.where(X.effect_allele == X.alt, 1.0, -1.0)     # ALT 기준
+X["z"] = X.beta / X.standard_error * np.where(X.effect_allele == X.alt, 1.0, -1.0)
 X["beta_alt"] = X.beta * np.where(X.effect_allele == X.alt, 1.0, -1.0)
 prof = []
 for lc, g in X.groupby("locus", sort=False):

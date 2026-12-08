@@ -1,9 +1,9 @@
-"""실험 1e e14: 원고 R34 대응 — F1 부류 무관 지표(생물 시료 일치, 트랙 순위 상관)의 측정치 × LD 층 표 (2026-10-05).
- e07 F1과 같은 자료·상위 집합(좌위별 χ² 상위 1 %, 최소 5개)·귀무(거리 보존 평행이동)·좌위 평균 통계량을 쓴다.
- - e07이 이미 보고한 칸: 관측값과 쌍 수를 다시 계산해 e07 출력과 대조한다(재현 확인).
- - e07이 계산하지 않은 칸(생물 시료 일치의 낮은·높은 LD 층, 트랙 순위의 높은 LD 층): **사후** 계산이다. 귀무 1,000회, 시드 20261005.
- - LD 층 정의는 e07과 같다: 상위 집합 쌍의 r² < 0.1(낮음), ≥ 0.5(높음). e07처럼 귀무 집합의 쌍에도 관측 쌍의 LD 층 표시를 그대로 쓴다.
-출력: results/e14_f1_strata/f1_strata_table.csv, e14_f1_strata.txt
+"""Agreement among top-associated SNVs on the exact biosample and on track rank order, by measure and LD
+stratum (pairs with r2 < 0.1 or >= 0.5), with the numbers of pairs; same variants, shifted sets and
+statistic as the class agreement of e07.
+Reads:  <data>/work/*annot.parquet, exp1e/ct/, work/ld/; exp1e/scripts/e07_celltype_tests.py (class rules)
+Writes: results/e14_f1_strata/f1_strata_table.csv, e14_f1_strata.txt
+Run:    python e14_f1_strata_counts.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import re, importlib.util
@@ -14,13 +14,11 @@ EXP = Path(__file__).resolve().parents[1]; OUT = EXP/"results"/"e14_f1_strata"; 
 W = Path("D:/AD_GWAS_Atlas_data/work"); C = Path("D:/AD_GWAS_Atlas_data/exp1e")/"ct"
 log = []
 def P(*x): s = " ".join(str(i) for i in x); print(s, flush=True); log.append(s)
-# 세포 부류 규칙은 e07에서 그대로 가져온다(소스에서 CLASS_RULES 블록만 실행)
 src = (EXP/"scripts"/"e07_celltype_tests.py").read_text(encoding="utf-8")
 ns = {"re": re}; exec(src[src.index("CLASS_RULES = ["):src.index("TR = pd.read_csv")], ns); cls = ns["cls"]
 TR = pd.read_csv(C/"tracks_RNA_SEQ.csv"); TR["cls"] = TR.biosample_name.astype(str).map(cls)
 TS = pd.read_csv(C/"tracks_SPLICE_JUNCTIONS.csv"); TS["cls"] = TS.biosample_name.astype(str).map(cls)
 CL = sorted(TR.cls.unique())
-# ---- RNA 자료 (e07 33–42행과 같음)
 K = ["atlas_variant", "variant_id", "locus", "pos", "chi2"]
 D0 = pd.concat([pd.read_parquet(W/"locus_snps_annot.parquet")[K], pd.read_parquet(W/"rep25"/"snps_annot.parquet")[K]], ignore_index=True)
 Z = [np.load(f, allow_pickle=True) for f in sorted(C.glob("rna_*.npz"))]; Qv = np.vstack([z["Q"] for z in Z]).astype(np.float32); vid = np.concatenate([z["variant"] for z in Z])
@@ -30,7 +28,6 @@ D["tr"] = M.loc[D.atlas_variant, "tr"].astype(int).to_numpy(); D["bios"] = TR.bi
 D["ci"] = D.cls.map({c: i for i, c in enumerate(CL)})
 rowpos = pd.Series(np.arange(len(vid)), index=vid); RK = stats.rankdata(np.nan_to_num(Qv[rowpos.loc[D.atlas_variant].to_numpy()]), axis=1).astype(np.float32)
 RK = (RK - RK.mean(1, keepdims=True)) / (RK.std(1, keepdims=True) + 1e-9)
-# ---- 스플라이싱 자료 (e07 95–110행과 같음)
 S = pd.concat([pd.read_parquet(f) for f in sorted(C.glob("spl_*.parquet")) if f.stat().st_size > 0 and len(pd.read_parquet(f))]).drop_duplicates("atlas_variant")
 cols = [c for c in S.columns if c not in ("atlas_variant", "gene")]; S["tr"] = np.nanargmax(np.nan_to_num(S[cols].astype(float).to_numpy(), nan=-1), 1)
 Sfull = S.set_index("atlas_variant")
@@ -70,9 +67,8 @@ out = []
 for lab, d, rk in [("RNA-seq (371 tracks)", D, RK), ("splicing (367 tracks)", DS, RS)]:
     T = run(d, rk, 1000, np.random.default_rng(20261005)); T.insert(0, "prediction", lab); out.append(T)
 T = pd.concat(out, ignore_index=True)
-# e07이 보고한 칸 표시와 대조
 E7 = {("class", "all"), ("class", "low_LD"), ("class", "high_LD"), ("biosample", "all"), ("track_rank", "all"), ("track_rank", "low_LD")}
-T["in_e07"] = [("yes (pre-specified secondary)" if (r.measure, r.ld_stratum) in E7 else "no (post hoc, e14)") for r in T.itertuples()]
+T["in_e07"] = [("yes" if (r.measure, r.ld_stratum) in E7 else "no") for r in T.itertuples()]
 T.to_csv(OUT/"f1_strata_table.csv", index=False)
 P("\n=== 측정치 × LD 층 (좌위 평균; 귀무 = 거리 보존 평행이동 1,000회, 단측 P = 관측 이상 비율) ===")
 for r in T.itertuples():

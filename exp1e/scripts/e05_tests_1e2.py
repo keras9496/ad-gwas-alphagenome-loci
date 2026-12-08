@@ -1,5 +1,10 @@
-"""실험 1e-2 e05: E4(측정 타당성) · E5a(사전 방향 ρ̄) · E5b(CS 인과 후보 vs LD 태그) · E6(위치 교란 통제) · E7(GTEx eQTL/sQTL) · 좌위 목록 (PROTOCOL_exp1e2).
-출력: results/e05_tests_1e2.txt, e05_locus_table.csv, e05_cs.csv
+"""Class scores from the raw features of the variant-impact model and association within loci: validity of the
+scores, mean within-locus partial Spearman correlation with chi-square (circular-shift permutations),
+highest-PIP variants against correlated variants, adjustment for genic position, GTEx eQTL/sQTL status,
+and a per-locus table.
+Reads:  <data>/work/*annot.parquet, exp1e/mf/, exp1e/annot/, work/s2*/out_P0
+Writes: results/e05_tests_1e2.txt, e05_locus_table.csv, e05_cs.csv
+Run:    python e05_tests_1e2.py
 """
 import warnings; warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd, statsmodels.api as sm
@@ -14,7 +19,6 @@ MF = pd.concat([pd.read_parquet(f) for f in sorted((X/"mf").glob("part_*.parquet
 D = D.merge(MF, on="atlas_variant").merge(pd.read_parquet(X/"annot"/"vep.parquet"), on="atlas_variant", how="left").merge(pd.read_parquet(X/"annot"/"exon_dist.parquet"), on="atlas_variant", how="left")
 D = D.sort_values(["locus", "pos"]).reset_index(drop=True); D["log_tss"] = np.log10(D.tss_dist + 1); D["log_exon"] = np.log10(D.exon_dist.fillna(1e6) + 1)
 P(f"SNV {len(D):,} (좌위 {D.locus.nunique()}); VEP 있음 {D.msc.notna().mean():.1%}")
-# ---------- 종류 점수 (원 특성 백분위, 종류 안 최대) ----------
 pct = lambda v: pd.Series(v).rank(pct=True).to_numpy()
 F = {}
 for f in ["RNA_SEQ", "CAGE", "PROCAP", "POLYADENYLATION", "DNASE", "ATAC", "CHIP_HISTONE", "CHIP_TF", "CONTACT_MAPS"]: F[f] = pct(D[f"mf_MAX_ABS_{f}"].astype(float).abs().fillna(0))
@@ -38,7 +42,6 @@ P(f"  (i) 미스센스 {int(ms.sum())} vs 나머지: 단백질 점수 AUC {a1:.3
 P(f"  (ii) 스플라이스 부위 {int(sp.sum())} (그중 공여·수용 {int(spc.sum())}) vs 유전자 내 나머지: 스플라이싱 점수 AUC {a2:.3f} (p {p2:.1e}); 공여·수용만 AUC {a2c:.3f}")
 P(f"  (iii) PILRA rs1859788 단백질 점수 백분위 {q3:.3f} (원 AlphaMissense {pr['mf_ALPHAMISSENSE'].iat[0] if len(pr) else np.nan})")
 ok4 = (a1 >= .75 and p1 < 1e-3 and a2 >= .75 and p2 < 1e-3 and q3 >= .95); P(f"  → E4 {'통과: 측정 타당' if ok4 else '불통과: 측정 타당성 미확보 (E5–E7 경고)'}")
-# ---------- 좌위 ρ 도구 ----------
 rng = np.random.default_rng(20260927)
 def rres(v, Z):
     rv = stats.rankdata(v); Zr = np.column_stack([np.ones(len(v))] + [stats.rankdata(z) for z in Z.T]); return rv - Zr @ np.linalg.lstsq(Zr, rv, rcond=None)[0]
@@ -55,7 +58,6 @@ for c in CN:
     rb, nb, p, fp = rho_bar(f"S_{c}", BASE); e5a[c] = (rb, p)
     tag = " → " + ("통과" if p < .025 else "불통과") if c in ("발현", "스플라이싱") else " (기술)"
     P(f"  {c:6s} ρ̄ {rb:+.4f} (귀무 95 % {np.quantile(nb, .95):+.4f}) 단측 p {p:.4f} | 양의 좌위 {fp:.0%}{tag}")
-# ---------- E5b: CS 인과 후보 vs LD 태그 ----------
 P("\n=== E5b (주): CS 인과 후보(PIP 최대) − 같은 블록 LD 태그(r² ≥ 0.5, CS 밖) (부호 뒤집기 순열 10,000회; 사전 방향 > 0, 단측 α 0.025) ===")
 PIP = pd.concat([pd.read_csv(f).assign(locus=f.name.replace("_pip.csv", "")) for d in [W/"s2"/"out_P0", W/"s2_rep25"/"out_P0"] for f in d.glob("*_pip.csv")])
 Dx = D.set_index("atlas_variant"); rows = []
@@ -78,7 +80,6 @@ P("  (기술) 좌위 안 χ² 10분위별 평균 점수 (좌위 평균):")
 D["dec"] = D.groupby("locus").chi2.rank(pct=True).mul(10).clip(upper=9.999).astype(int)
 tab = D.groupby(["locus", "dec"])[[f"S_{c}" for c in CN]].mean().groupby("dec").mean()
 P("  " + tab.round(3).rename(columns=lambda x: x[2:]).to_string().replace("\n", "\n  "))
-# ---------- E6 ----------
 P("\n=== E6: 위치 교란 통제 (VEP 결과 유형 + 엑손 경계 거리 추가 보정) ===")
 grp = {"coding": ["missense_variant", "synonymous_variant", "stop_gained", "stop_lost", "start_lost", "coding_sequence_variant", "inframe_insertion", "inframe_deletion", "stop_retained_variant", "incomplete_terminal_codon_variant"],
        "utr": ["5_prime_UTR_variant", "3_prime_UTR_variant"], "splice": sorted({"splice_donor_variant", "splice_acceptor_variant", "splice_region_variant", "splice_donor_5th_base_variant", "splice_donor_region_variant", "splice_polypyrimidine_tract_variant"}),
@@ -108,7 +109,6 @@ def tilt(nperm=1000):
 ob, nl, lz = tilt()
 for j, c in enumerate(CN):
     o = ob[:, j].mean(); nn = nl[:, :, j].mean(0); P(f"    {c:6s} Δ {o:+.4f} (귀무 {nn.mean():+.4f}) 양측 p {2 * min((1 + (nn >= o).sum()), (1 + (nn <= o).sum())) / (len(nn) + 1):.3f}")
-# ---------- E7 ----------
 P("\n=== E7: GTEx v8 eQTL·sQTL (P0 CS 변이 PIP ≥ 0.1; 로지스틱, 표준화 계수) ===")
 G = pd.read_parquet(X/"annot"/"gtex.parquet").merge(D[["atlas_variant", "S_발현", "S_스플라이싱", "maf", "log_tss"]], on="atlas_variant")
 G["Ye"], G["Ys"] = (G.n_eqtl > 0).astype(float), (G.n_sqtl > 0).astype(float); P(f"  변이 {len(G)}: eQTL 있음 {G.Ye.mean():.0%}, sQTL 있음 {G.Ys.mean():.0%}")
@@ -118,7 +118,6 @@ for y, main, cross in [("Ys", "S_스플라이싱", "S_발현"), ("Ye", "S_발현
         f = sm.Logit(G[y], Xd).fit(disp=0); pm = stats.norm.sf(f.tvalues[main])
         P(f"  {y}: {main[2:]} OR {np.exp(f.params[main]):.2f}/SD (단측 p {pm:.4f}) → {'지지' if pm < .05 else '불지지'} | 교차 {cross[2:]} OR {np.exp(f.params[cross]):.2f} (양측 p {f.pvalues[cross]:.3f})")
     except Exception as e: P(f"  {y}: 적합 실패 ({type(e).__name__})")
-# ---------- 좌위 목록 ----------
 LT = pd.DataFrame({"locus": D.locus.unique()}); LT[[f"z_tilt_{c}" for c in CN]] = lz
 top = CS.sort_values("pip").groupby("locus").tail(1).set_index("locus")[["lead", "pip"] + [f"lead_{c}" for c in CN]]
 gl = G.groupby("locus").agg(eqtl_genes=("eqtl_genes", lambda s: ";".join(sorted({x for v in s for x in v.split(";") if x}))), sqtl_genes=("sqtl_genes", lambda s: ";".join(sorted({x for v in s for x in v.split(";") if x}))))
