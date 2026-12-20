@@ -132,7 +132,7 @@ the variants `V` for the scorers `S` (variant × track; one row per variant and 
 
 ```
 # A  (context = pattern in biosample_name, case-insensitive)
-contexts = {myeloid:  "CD14-positive monocyte|macrophage|monocyte",  neuron: "neuron",  astrocyte: "astrocyte",
+contexts = {myeloid:  "CD14-positive monocyte|macrophage|\bmonocyte",  neuron: "neuron",  astrocyte: "astrocyte",
             negative: "fibroblast|keratinocyte|skeletal muscle|hepatocyte|^liver"}
 modalities = DNASE; H3K27ac and H3K4me1 (CHIP_HISTONE, by histone_mark); CAGE; RNA (RNA_SEQ)
 negative_m = per modality, as many negative tracks as there are myeloid tracks, drawn without replacement
