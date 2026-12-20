@@ -77,41 +77,38 @@ Paths are relative to the repository; `part2/` stands for `exp1l/results/part2/`
 | Results: comparison with eQTLs (gene, class, direction) | `exp1j/j01`; `exp1l/m05`, `m06 s83`, `m07`, `m15`, `m16`, `m19` | `exp1j/results/j01_numbers.json`; `part2/m05_numbers.json`, `part2/k03_s83/m06_numbers.json`, `part2/m07_numbers.json`, `part2/m15_converging.json`, `part2/m16_picalm.json`, `part2/m19_picalm_extra.json` |
 | Results: larger GWAS | `exp1j/j05`, `j06`; `exp1l/m04` | `exp1j/results/j05_numbers.json`, `mirror/exp1j/results/j06_numbers.json`; `part2/m04_numbers.json` |
 | Other values quoted in the text and the supplement | `exp1l/m17`, `l06`, `m12` | `part2/m17_s1text.json`, `exp1l/results/l06_numbers.json`, `part2/m12_numbers.json` |
-| Table 1 | `exp1n/o01` | `exp1n/results/o01_single_candidate_signals.csv` |
-| Table 2 | `paper/make_eqtl_pair_table.py`; `exp1n/o01` (candidates) | `paper/eqtl_pair_table.json`; `exp1n/results/o01_eqtl_pairs.csv` |
+| Table 1 | `paper/make_eqtl_pair_table.py`; `exp1n/o01` (candidates) | `paper/eqtl_pair_table.json`; `exp1n/results/o01_eqtl_pairs.csv` |
 | Table S1 | `exp1e/e13`; `exp1h/h00` | `exp1e/results/e13_loci_s3/loci75_table_S3.csv`; `exp1h/results/h00_locus_names.csv` |
-| Table S2 | `exp1n/o01` | `exp1n/results/o01_multi_candidate_signals.csv` |
+| Table S2 | `exp1l/l02`, `m01 pip`, `m02 pip`; `exp1j/j05` | `exp1l/results/l02_signal_weights.csv`; `part2/h01_pip/h01_signals.csv`, `part2/i01_pip/i01_signals.csv`; `exp1j/results/j05_signals.csv` |
 | Table S3 | `exp1f/c01`; `exp1e/e14` | `exp1f/results/c01_numbers.json`; `exp1e/results/e14_f1_strata/f1_strata_table.csv` |
-| Table S4 | `exp1e/f01` | `exp1e/results/e8/e8_loci.csv` |
-| Table S5 | `exp1l/m11 e09 s83`, `m11 e09 s95` | `part2/e09_s83/e09_mpra_lead.txt`, `part2/e09_s95/e09_mpra_lead.txt` |
-| Table S6 | `exp1e/e05` | `exp1e/results/e05_locus_table.csv` |
-| Table S7 | `exp1l/l02`, `m01 pip`, `m02 pip`; `exp1j/j05` | `exp1l/results/l02_signal_weights.csv`; `part2/h01_pip/h01_signals.csv`, `part2/i01_pip/i01_signals.csv`; `exp1j/results/j05_signals.csv` |
-| Table S8 | `exp1l/m03 pip`, `m11 e11 s83`, `m11 e11 s95` | `part2/k02_pip/m03_numbers.json`, `part2/e11_s83/e11_direction.txt`, `part2/e11_s95/e11_direction.txt` |
-| Table S9 | `exp1e/e15`; `exp1n/o03` | `exp1e/results/e15_secondary_cs/posthoc_secondary_cs.csv`; `exp1n/results/o03_secondary_cs_counts.csv` |
-| Table S10 | `exp1m/n05` (copy of the output of `exp1k/k01`) | `mirror/exp1k/results/k01_numbers.json` |
-| Table S11 | `exp1j/j01`; `exp1l/m05`, `m07` | `exp1j/results/j01_pairs.csv`; `part2/m05_units.csv`, `part2/m07_direction_pairs.csv` |
-| Table S12 | `exp1l/m05` | `part2/m05_sets.csv` |
-| Table S13 | `exp1l/m06 s83`, `m06 s95`; `exp1h/h02`; `exp1j/j02`; `exp1k/k03` | `part2/k03_s83/m06_numbers.json`, `part2/k03_s95/k03_confusion.csv`; `exp1h/results/h02_numbers.json`; `exp1j/results/j02_numbers.json`; `exp1k/results/k03_numbers.json` |
-| Data S1 | `exp1n/o01` | `exp1n/results/o01_signals.csv`, `o01_candidates.csv`, `o01_eqtl_overlaps.csv`, `o01_larger_gwas.csv`, `o01_direction.csv`, `o01_fine_mapping.csv` |
-| Figure 1 | `exp1n/o01`, `o02` | `exp1n/results/o01_signals.csv`, `exp1n/results/o02_counts.json` |
-| Figures 2, S3 and S7 | `exp1l/m01 pip`, `m02 pip`, `m03 pip`, `m04`, `m18`; `exp1h/h00`; `exp1f/d01` | `part2/h01_pip/h01_signals.csv`, `part2/h01_pip/m01_numbers.json`, `part2/i01_pip/i01_signals.csv`, `part2/i01_pip/m02_numbers.json`, `part2/k02_pip/k02_signals.csv`, `part2/k02_pip/m03_numbers.json`, `part2/m04_numbers.json`, `part2/m18_neff_strata.json`, `part2/m18_signals_other.csv`; `exp1h/results/h00_locus_names.csv`; `exp1f/results/fig_data/locus_L016.csv` |
-| Figures 3 and S14 | `exp1l/m05` | `part2/m05_sets.csv`, `part2/m05_units.csv` |
-| Figure 4 | `exp1j/j01`; `exp1l/m06 s83`, `m16`, `m19`; `paper/make_eqtl_pair_table.py` | `exp1j/results/j01_pairs.csv`; `part2/k03_s83/m06_numbers.json`, `part2/k03_s83/m06_passing_overlaps.csv`, `part2/m16_picalm.json`, `part2/m19_picalm_extra.json`; `paper/eqtl_pair_table.json` |
-| Figure S1 | `exp1e/e02`; `exp1f/a02`; `exp1m/n05` (`exp1f/a01`); `exp1n/o04` | `exp1e/results/e02_tests.txt`; `exp1f/results/a02_numbers.json`; `mirror/exp1f/results/a01_numbers.json`; `exp1n/results/o04_numbers.json` |
-| Figure S2 | `exp1e/e02` | `exp1e/results/e02_locus.csv` |
-| Figure S4 | `exp1j/j05`; `exp1l/m01 pip`, `m04` | `exp1j/results/j05_signals.csv`; `part2/h01_pip/h01_signals.csv`, `part2/m04_numbers.json` |
-| Figure S5 | `exp1l/m11 b01 s83`, `m11 b02 s83`, `m01 pip`, `m04` | `part2/b01_s83/b01_lead_labels.csv`, `part2/b01_s83/b01_numbers.json`, `part2/b02_s83/b02_null_means.npz`, `part2/b02_s83/b02_power_fine.json`, `part2/h01_pip/h01_signals.csv`, `part2/h01_pip/m01_numbers.json`, `part2/m04_numbers.json` |
-| Figure S6 | `exp1l/m01 pip`, `m02 pip`, `m18` | `part2/h01_pip/m01_numbers.json`, `part2/i01_pip/m02_numbers.json`, `part2/m18_neff_strata.json` |
-| Figure S8 | `exp1e/e11`; `exp1n/o04` | `exp1e/results/e11_direction.txt`; `exp1n/results/o04_minority_sign.csv`, `exp1n/results/o04_numbers.json` |
-| Figure S9 | `exp1l/m03 pip`, `m11 e11 s83`; `exp1e/e15` | `part2/k02_pip/m03_numbers.json`, `part2/e11_s83/e11_direction.txt`; `exp1e/results/e15_secondary_cs/e15_secondary_cs.txt` |
-| Figure S10 | `exp1e/e15`; `exp1l/m00`, `m11 e11 s83`; `exp1f/d01`; `exp1h/h00` | `exp1e/results/e15_secondary_cs/posthoc_secondary_cs.csv`; `exp1l/out_P0_83/` under the data root, `part2/e11_s83/e11_snp_class.csv`; `exp1f/results/fig_data/trem2_profiles.csv`; `exp1h/results/h00_locus_names.csv` |
-| Figure S11 | `exp1m/n05` (`exp1f/a01`, `exp1e/f04`, `exp1j/j06`, `exp1l/m09`) | `mirror/exp1f/results/a01_numbers.json`, `mirror/exp1e/results/e8/e8_tests.txt`, `mirror/exp1j/results/j06_numbers.json`, `mirror/exp1l/results/part2/m09_rho_ci.csv` |
-| Figure S12 | `exp1m/n05` (`exp1f/a01`, `exp1e/f04`, `exp1j/j06`, `exp1k/k01`, `exp1l/m10 s83`); `exp1l/m04`; `exp1n/o04` | `mirror/exp1f/results/a01_numbers.json`, `mirror/exp1e/results/e8/e8_tests.txt`, `mirror/exp1j/results/j06_numbers.json`, `mirror/exp1k/results/k01_numbers.json`, `mirror/exp1l/results/part2/a01_s83/a01_numbers.json`; `part2/m04_numbers.json`; `exp1n/results/o04_score_by_decile.csv` |
-| Figure S13 | `exp1j/j01`; `paper/make_eqtl_pair_table.py` | `exp1j/results/j01_pairs.csv`; `paper/eqtl_pair_table.json` |
-| Figure S15 | `exp1l/m05` | `part2/m05_sets.csv` |
-| Figure S16 | `exp1f/d01` | `exp1f/results/fig_data/locus_L022.csv` |
-| Figure S17 | `exp1l/m06 s83`, `m01 pip`, `m04`; `exp1h/h02`; `exp1j/j01`, `j02`; `exp1k/k03` | `part2/k03_s83/k03_confusion.csv`, `part2/k03_s83/k03_numbers.json`, `part2/k03_s83/m06_numbers.json`, `part2/h01_pip/h01_signals.csv`, `part2/m04_numbers.json`; `exp1h/results/h02_numbers.json`; `exp1j/results/j01_pairs.csv`, `exp1j/results/j02_numbers.json`; `exp1k/results/k03_numbers.json` |
-| Figure S18 | `exp1l/m07` | `part2/m07_direction_pairs.csv`, `part2/m07_numbers.json` |
+| Table S4 | `exp1l/m03 pip`, `m11 e11 s83`, `m11 e11 s95` | `part2/k02_pip/m03_numbers.json`, `part2/e11_s83/e11_direction.txt`, `part2/e11_s95/e11_direction.txt` |
+| Table S5 | `exp1e/e15`; `exp1n/o03` | `exp1e/results/e15_secondary_cs/posthoc_secondary_cs.csv`; `exp1n/results/o03_secondary_cs_counts.csv` |
+| Table S6 | `exp1e/f01` | `exp1e/results/e8/e8_loci.csv` |
+| Table S7 | `exp1m/n05` (copy of the output of `exp1k/k01`) | `mirror/exp1k/results/k01_numbers.json` |
+| Table S8 | `exp1j/j01`; `exp1l/m05`, `m07` | `exp1j/results/j01_pairs.csv`; `part2/m05_units.csv`, `part2/m07_direction_pairs.csv` |
+| Table S9 | `exp1l/m05` | `part2/m05_sets.csv` |
+| Table S10 | `exp1l/m06 s83`, `m06 s95`; `exp1h/h02`; `exp1j/j02`; `exp1k/k03` | `part2/k03_s83/m06_numbers.json`, `part2/k03_s95/k03_confusion.csv`; `exp1h/results/h02_numbers.json`; `exp1j/results/j02_numbers.json`; `exp1k/results/k03_numbers.json` |
+| Table S11 | `exp1l/m11 e09 s83`, `m11 e09 s95` | `part2/e09_s83/e09_mpra_lead.txt`, `part2/e09_s95/e09_mpra_lead.txt` |
+| Table S12 | `exp1e/e05` | `exp1e/results/e05_locus_table.csv` |
+| Data S1 | `exp1n/o01` | `exp1n/results/o01_signals.csv`, `o01_candidates.csv`, `o01_eqtl_overlaps.csv`, `o01_larger_gwas.csv`, `o01_direction.csv`, `o01_fine_mapping.csv` (Data S1 holds a subset of their columns) |
+| Figure 1 | `exp1l/m01 pip`, `m02 pip`, `m03 pip`, `m04`, `m18`; `exp1h/h00`; `exp1f/d01` | `part2/h01_pip/h01_signals.csv`, `part2/h01_pip/m01_numbers.json`, `part2/i01_pip/i01_signals.csv`, `part2/i01_pip/m02_numbers.json`, `part2/k02_pip/k02_signals.csv`, `part2/k02_pip/m03_numbers.json`, `part2/m04_numbers.json`, `part2/m18_neff_strata.json`, `part2/m18_signals_other.csv`; `exp1h/results/h00_locus_names.csv`; `exp1f/results/fig_data/locus_L016.csv` |
+| Figure 2 | `exp1m/n05` (`exp1f/a01`, `exp1e/f04`, `exp1j/j06`, `exp1l/m09`) | `mirror/exp1f/results/a01_numbers.json`, `mirror/exp1e/results/e8/e8_tests.txt`, `mirror/exp1j/results/j06_numbers.json`, `mirror/exp1l/results/part2/m09_rho_ci.csv` |
+| Figure 3 | `exp1j/j01`; `paper/make_eqtl_pair_table.py` | `exp1j/results/j01_pairs.csv`; `paper/eqtl_pair_table.json` |
+| Figure 4 | `exp1l/m05` | `part2/m05_sets.csv`, `part2/m05_units.csv` |
+| Figure 5 | `exp1j/j01`; `exp1l/m06 s83`, `m16`, `m19`; `paper/make_eqtl_pair_table.py` | `exp1j/results/j01_pairs.csv`; `part2/k03_s83/m06_numbers.json`, `part2/k03_s83/m06_passing_overlaps.csv`, `part2/m16_picalm.json`, `part2/m19_picalm_extra.json`; `paper/eqtl_pair_table.json` |
+| Figure S1 | `exp1j/j05`; `exp1l/m01 pip`, `m04` | `exp1j/results/j05_signals.csv`; `part2/h01_pip/h01_signals.csv`, `part2/m04_numbers.json` |
+| Figure S2 | `exp1l/m11 b01 s83`, `m11 b02 s83`, `m01 pip`, `m04` | `part2/b01_s83/b01_lead_labels.csv`, `part2/b01_s83/b01_numbers.json`, `part2/b02_s83/b02_null_means.npz`, `part2/b02_s83/b02_power_fine.json`, `part2/h01_pip/h01_signals.csv`, `part2/h01_pip/m01_numbers.json`, `part2/m04_numbers.json` |
+| Figure S3 | `exp1l/m01 pip`, `m02 pip`, `m18` | `part2/h01_pip/m01_numbers.json`, `part2/i01_pip/m02_numbers.json`, `part2/m18_neff_strata.json` |
+| Figure S4 | `exp1e/e11`; `exp1n/o04` | `exp1e/results/e11_direction.txt`; `exp1n/results/o04_minority_sign.csv`, `exp1n/results/o04_numbers.json` |
+| Figure S5 | `exp1l/m03 pip`, `m11 e11 s83`; `exp1e/e15` | `part2/k02_pip/m03_numbers.json`, `part2/e11_s83/e11_direction.txt`; `exp1e/results/e15_secondary_cs/e15_secondary_cs.txt` |
+| Figure S6 | `exp1e/e15`; `exp1l/m00`, `m11 e11 s83`; `exp1f/d01`; `exp1h/h00` | `exp1e/results/e15_secondary_cs/posthoc_secondary_cs.csv`; `exp1l/out_P0_83/` under the data root, `part2/e11_s83/e11_snp_class.csv`; `exp1f/results/fig_data/trem2_profiles.csv`; `exp1h/results/h00_locus_names.csv` |
+| Figure S7 | `exp1m/n05` (`exp1f/a01`, `exp1e/f04`, `exp1j/j06`, `exp1k/k01`, `exp1l/m10 s83`); `exp1l/m04`; `exp1n/o04` | `mirror/exp1f/results/a01_numbers.json`, `mirror/exp1e/results/e8/e8_tests.txt`, `mirror/exp1e/results/e8/e8_tests_n_loci.json`, `mirror/exp1j/results/j06_numbers.json`, `mirror/exp1k/results/k01_numbers.json`, `mirror/exp1l/results/part2/a01_s83/a01_numbers.json`; `part2/m04_numbers.json`; `exp1n/results/o04_score_by_decile.csv` |
+| Figure S8 | `exp1l/m05` | `part2/m05_sets.csv` |
+| Figure S9 | `exp1f/d01` | `exp1f/results/fig_data/locus_L022.csv` |
+| Figure S10 | `exp1l/m06 s83`, `m01 pip`, `m04`; `exp1h/h02`; `exp1j/j01`, `j02`; `exp1k/k03` | `part2/k03_s83/k03_confusion.csv`, `part2/k03_s83/k03_numbers.json`, `part2/k03_s83/m06_numbers.json`, `part2/h01_pip/h01_signals.csv`, `part2/m04_numbers.json`; `exp1h/results/h02_numbers.json`; `exp1j/results/j01_pairs.csv`, `exp1j/results/j02_numbers.json`; `exp1k/results/k03_numbers.json` |
+| Figure S11 | `exp1l/m07` | `part2/m07_direction_pairs.csv`, `part2/m07_numbers.json` |
+| Figure S12 | `exp1e/e02`; `exp1f/a02`; `exp1m/n05` (`exp1f/a01`); `exp1n/o04` | `exp1e/results/e02_tests.txt`; `exp1f/results/a02_numbers.json`; `mirror/exp1f/results/a01_numbers.json`; `exp1n/results/o04_numbers.json` |
+| Figure S13 | `exp1e/e02` | `exp1e/results/e02_locus.csv` |
 
 ## AlphaGenome Atlas scores and other lookups
 
